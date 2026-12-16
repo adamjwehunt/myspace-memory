@@ -2,11 +2,11 @@
 
 **Live site: https://adamjwehunt.github.io/myspace-memory/**
 
-A dementia awareness piece. It opens on Tom's MySpace profile exactly as many of us remember it from 2006. As you scroll, in either direction, the page slowly forgets itself: words smear away, friends blur into strangers, the menu loses its links, and the "Last Login" date slides back toward childhood. Scrolling back never restores what was lost, but a few familiar words, small reminder notes and a smiling face remain. When everything is gone, a short note explains what you just saw and where to find help.
+A prompting experiment and a small dementia awareness piece. It opens on Tom's MySpace profile exactly as many of us remember it from 2006. As you scroll, in either direction, the page slowly forgets itself: words smear away, friends blur into strangers, the menu loses its links, and the "Last Login" date slides back toward childhood. Scrolling back never restores what was lost, but a few familiar words, small reminder notes and a smiling face remain. When everything is gone, a short note explains what you just saw and where to find help.
 
-I made this by prompting **Claude Code (Claude Opus 5.5)** to build a website that looks like a classic MySpace page but gradually changes to simulate the viewer developing dementia, from the first small lapses to the late stage.
+This is mostly a prompting experiment. I asked **Claude Code (Claude Opus 5.5)** to build a website that looks like a classic MySpace page but gradually changes to simulate the viewer developing dementia, from the first small lapses to the late stage, and I wanted to see what it would come up with. I plan to revisit this as models improve, as a kind of informal test of how they handle the same idea.
 
-This one is personal: a member of my family lived with dementia, and I want to help bring awareness to it.
+A family member of mine had dementia, so it's a subject I care about, and I'd like the piece to raise a little awareness along the way.
 
 ## Dementia resources
 
