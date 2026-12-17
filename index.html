@@ -1259,6 +1259,14 @@ a .w.sm,a.w.sm{text-shadow:0 0 5px rgba(0,51,153,.42)}
 #about a{color:#003399}
 #about .fine{font-size:7.5pt;color:#666;border-top:1px dotted #b1d0f0;padding-top:7px}
 #about button{height:22px;padding:0 10px;background:#e0ffff;border:1px solid #bababa;font:10px Verdana,sans-serif;cursor:pointer}
+
+/* ---- performance: one aging layer over the page instead of hundreds of filters ---- */
+html{overflow-anchor:none}
+#orig{background:#fff!important}
+#tint{position:fixed;inset:0;z-index:4;pointer-events:none}
+.stayt{z-index:6!important}
+#orig .profile-sidebar{will-change:auto!important}
+.w.sm{text-shadow:0 0 4px rgba(70,60,50,.4)}
 </style>
 </head>
 <body>
@@ -2121,6 +2129,7 @@ a .w.sm,a.w.sm{text-shadow:0 0 5px rgba(0,51,153,.42)}
 
 </main>
 
+<div id="tint"></div>
 <div id="rose"></div>
 <canvas id="grain"></canvas>
 <div id="vig"></div>
@@ -2163,7 +2172,7 @@ $$('.j').forEach(el=>{
 });
 
 /* ---- every word on the page becomes its own small memory ---- */
-const KEEP=/^(tom|tom's|friends?|friend\.|music|:-\)|":-\)"|thanks|thx|add|love|loved|home|kind|cool|rocks|congrats|darling|wonderful|happy|online|now!|dancing|singing|beatles|daughter\.|sunday\.)[!.,:;]*$/i;
+const KEEP=/^(tom|tom's|friends?|friend\.|music|:-\)|":-\)"|thanks|thx|add|love|loved|home|kind|cool|rocks|congrats|darling|wonderful|happy|online|now!|dancing|singing|beatles|daughter\.|sunday\.|weezer|radiohead|oasis|kiss|elvis|bowie|dylan|springsteen|jackson|sinatra|journey|doors|carpenters|zeppelin|titanic|grease|gladiator|godfather|karaoke|baseball|piano|giants|movies|reading|hiking|travel|running)[!.,:;]*$/i;
 const W=[];
 const tw=document.createTreeWalker(orig,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.nodeValue.trim()?1:2});
 const tns=[];while(tw.nextNode())tns.push(tw.currentNode);
@@ -2184,16 +2193,15 @@ W.forEach(w=>{
   w.alt=k<.45?pool[Math.floor(rnd()*pool.length)]:k<.75?w.t+' '+w.t:(w.t.split('').filter(()=>rnd()>.25).join('')||w.t);
 });
 const IMG=$$('#orig img').map(el=>({el,d:0,stay:!!el.closest('.stay'),x:el.classList.contains('stranger')?3.5:0}));
-const TINT=[...$$('#orig :is(td,th,.main-section-header,.contact-box,.user-network,.lucid,.sidebar-table-h2,.contact-box-h2,.footer)'),$('.main-header')].map(el=>({el,d:0,stay:!!el.closest('.stay')}));
 
 /* ---- reminders, left where the memories were ---- */
 const NOTES=[['.profile-pic',"This is Tom. He was everyone's first friend.",-3,180,-10],
   ['.contact-box','You used to come here every night.',2,230,30],
   ['.interests','You loved music. You still do.',-2,190,120],
-  ['.friends','Your friends. They still ask about you.',3,-170,40],
-  ['.comment-wall','People wrote to you here. They were kind.',-2,-180,180],
-  ['.details.more','Your family visits on Sundays.',2,-175,20],
-  ['.stayt','Tom. You remember Tom.',-3,-178,10]];
+  ['.friends','Your friends. They still ask about you.',3,300,40],
+  ['.comment-wall','People wrote to you here. They were kind.',-2,300,180],
+  ['.details.more','Your family visits on Sundays.',2,300,20],
+  ['.stayt','Tom. You remember Tom.',-3,300,-60]];
 const notes=NOTES.map(([sel,txt,rot,dx,dy])=>{
   const a=orig.querySelector(sel);if(!a)return null;
   const n=document.createElement('div');n.className='note';n.textContent=txt;n.style.rotate=rot+'deg';
@@ -2218,46 +2226,53 @@ function measure(){
   notes.forEach(o=>{const r=o.a.getBoundingClientRect(),bR=o.box.getBoundingClientRect();o.y=absTop(o.a);
     o.n.style.left=clamp(r.left-bR.left+o.dx,4,Math.max(4,bR.width-170))+'px';o.n.style.top=(r.top-bR.top+o.dy)+'px'});
   orig.classList.remove('nostick');stick();
+  sortWords();
 }
 function dAt(y){
   for(let i=0;i<marks.length-1;i++){const a=marks[i],b=marks[i+1];if(y<b.c)return a.d+(b.d-a.d)*Math.max(0,(y-a.c)/Math.max(1,b.c-a.c))}
   return 1;
 }
 
-/* ---- forgetting: what you've seen and moved away from smears and stays gone ---- */
-const stayT=$('.stayt');
-const BG=[[0,[255,255,255]],[.25,[247,241,230]],[.5,[226,216,198]],[.75,[156,146,132]],[1,[74,68,61]]];
-function bgAt(g){for(let i=0;i<BG.length-1;i++){const[a,ca]=BG[i],[b,cb]=BG[i+1];if(g<=b){const t=(g-a)/(b-a);return 'rgb('+ca.map((v,k)=>Math.round(v+(cb[k]-v)*t)).join(',')+')'}}return 'rgb(74,68,61)'}
+/* ---- forgetting: what you've seen and moved away from smears and stays gone ----
+   only words and photos near the screen are touched each frame, and the aging tint is one
+   screen-wide layer, so nothing on the page has to repaint while you scroll */
+const stayT=$('.stayt'),tint=$('#tint');
 const NT=[.06,.1,.16,.22,.3,.55,.8];
+let WS=[],WSIDE=[],sideG=-1,tintG=-1,glowK=-1;
+function sortWords(){
+  WS=W.filter(w=>!w.side&&!w.stay).sort((a,b)=>a.y-b.y);
+  WSIDE=W.filter(w=>w.side&&!w.stay);
+}
+function firstAt(y){let lo=0,hi=WS.length;while(lo<hi){const m=(lo+hi)>>1;if(WS[m].y<y)lo=m+1;else hi=m}return lo}
+function upd(w,lv,canDrift){
+  if(lv>w.lv){w.el.classList.toggle('sm',lv===2);w.el.classList.toggle('sh',lv===1);w.lv=lv}
+  const m=!clear&&w.lv<2&&!w.keep&&w.dr<clamp(G-.15)*.14;
+  if(m!==w.m&&(canDrift||!m)){w.el.textContent=m?w.alt:w.t;w.m=m}
+}
+const lvOf=(w,f,gone)=>{const fk=w.keep?f-.75:f;return gone?(w.r<fk?2:w.r<fk+.12?1:0):(w.r<fk*.3?1:0)};
+IMG.forEach(o=>{if(o.stay)o.el.style.filter='sepia(.25)'});
 function forgetPass(){
-  const f=clamp((G-.03)*1.15),y0=scrollY-40,y1=scrollY+innerHeight+40;
-  W.forEach(w=>{
-    if(w.stay)return;
-    const on=!w.side&&w.y>y0&&w.y<y1;
-    if(on)w.seen=true;
-    const fk=w.keep?f-.75:f;
-    let lv=w.r<fk*.35?1:0;
-    if(w.side||(w.seen&&!on))lv=w.r<fk?2:w.r<fk+.14?1:0;
-    if(lv>w.lv){w.el.classList.toggle('sm',lv===2);w.el.classList.toggle('sh',lv===1);w.lv=lv}
-    const m=!clear&&w.lv<2&&!w.keep&&w.dr<clamp(G-.08)*.25;
-    if(m!==w.m){w.el.textContent=m?w.alt:w.t;w.m=m}
-  });
+  const f=.6*Math.pow(G,1.6),vh=innerHeight,y0=scrollY-40,y1=scrollY+vh+40,b0=scrollY-vh*1.5,b1=scrollY+vh*2.5;
+  for(let i=firstAt(b0);i<WS.length&&WS[i].y<b1;i++){
+    const w=WS[i],on=w.y>y0&&w.y<y1;if(on)w.seen=true;
+    upd(w,lvOf(w,f,w.seen&&!on),!on);
+  }
+  if(Math.abs(G-sideG)>.002){sideG=G;WSIDE.forEach(w=>upd(w,lvOf(w,f,true),true))}
   IMG.forEach(o=>{
-    if(o.stay){o.el.style.filter='sepia(.25)';return}
-    const on=!o.side&&o.y+o.h>y0&&o.y<y1;
-    if(on)o.seen=true;
+    if(o.stay||!(o.side||(o.y+o.h>b0&&o.y<b1)))return;
+    const on=!o.side&&o.y+o.h>y0&&o.y<y1;if(on)o.seen=true;
     if(o.side||(o.seen&&!on))o.g=Math.max(o.g,G);
-    o.el.style.filter=`blur(${(G*1.4+o.g*5+o.x).toFixed(2)}px) grayscale(${clamp(G*.5+o.g*.5+o.x*.1).toFixed(2)}) sepia(${(G*.6).toFixed(2)})`;
+    const bl=Math.round((G*1+o.g*3+o.x)*4)/4,gr=Math.round(clamp(G*.4+o.g*.45+o.x*.1)*20)/20;
+    const v=bl||gr?`blur(${bl}px) grayscale(${gr})`:'';
+    if(o.f!==v){o.f=v;o.el.style.filter=v}
   });
-  const dd=G;
-  TINT.forEach(o=>{
-    if(o.stay){o.el.style.filter='sepia(.3)';return}
-    o.el.style.filter=dd>.02?`sepia(${(dd*1.1).toFixed(3)}) saturate(${(1-dd*.45).toFixed(3)}) brightness(${(1-clamp(dd-.45)*.7).toFixed(3)})`:'';
-  });
-  orig.style.background=bgAt(G);
-  notes.forEach((o,i)=>{o.n.style.opacity=(clamp((G-NT[i])*14)*.95).toFixed(3)});
-  if(stayT){const r=stayT.getBoundingClientRect(),k=clamp(1-Math.abs(r.top+r.height/2-innerHeight/2)/(innerHeight*.7));
-    stayT.style.boxShadow=`0 0 ${Math.round(70*k)}px ${Math.round(18*k)}px rgba(255,214,160,${(.55*k).toFixed(2)})`}
+  if(Math.abs(G-tintG)>.004){tintG=G;
+    const v=G<.01?'':`sepia(${(G*.7).toFixed(3)}) saturate(${(1-G*.3).toFixed(3)}) brightness(${(1-G*.16).toFixed(3)})`;
+    tint.style.backdropFilter=v;tint.style.webkitBackdropFilter=v;
+  }
+  notes.forEach((o,i)=>{const v=(Math.round(clamp((G-NT[i])*14)*20)/20*.95).toFixed(3);if(o.op!==v){o.op=v;o.n.style.opacity=v}});
+  if(stayT){const r=stayT.getBoundingClientRect(),k=Math.round(clamp(1-Math.abs(r.top+r.height/2-innerHeight/2)/(innerHeight*.7))*10)/10;
+    if(k!==glowK){glowK=k;stayT.style.boxShadow=k?`0 0 ${Math.round(70*k)}px ${Math.round(18*k)}px rgba(255,214,160,${(.55*k).toFixed(2)})`:''}}
   grain();
 }
 
@@ -2345,10 +2360,10 @@ function onScroll(){
   G=clamp(travel/Math.max(1,document.documentElement.scrollHeight-innerHeight));
   D=dAt(scrollY+innerHeight/2);
   const x=G;
-  cv.style.opacity=(smooth(.1,.8,x)*.32).toFixed(3);
-  vig.style.opacity=(smooth(.15,.95,x)*.75).toFixed(3);
+  cv.style.opacity=(smooth(.1,.8,x)*.2).toFixed(2);
+  vig.style.opacity=(smooth(.15,.95,x)*.5).toFixed(2);
   rose.style.opacity=(Math.max(0,1-Math.abs(x-.2)/.16)*.07).toFixed(3);
-  sky.style.opacity=smooth(.28,.86,x).toFixed(3);
+  sky.style.opacity=smooth(.28,.86,x).toFixed(2);
   navState(x);
   lucidState();
   alertState();
@@ -2359,7 +2374,8 @@ function onScroll(){
 measure();onScroll();forgetPass();
 addEventListener('scroll',onScroll,{passive:true});
 addEventListener('resize',stick);
-let mt=0;const roPage=new ResizeObserver(()=>{clearTimeout(mt);mt=setTimeout(()=>{measure();forgetPass();onScroll()},150)});roPage.observe(document.body);
+let mt=0;addEventListener('resize',()=>{clearTimeout(mt);mt=setTimeout(()=>{measure();forgetPass()},150)});
+addEventListener('load',()=>{measure();forgetPass()});
 }
 
 </script>
