@@ -2172,7 +2172,7 @@ $$('.j').forEach(el=>{
 });
 
 /* ---- every word on the page becomes its own small memory ---- */
-const KEEP=/^(tom|tom's|friends?|friend\.|music|:-\)|":-\)"|thanks|thx|add|love|loved|home|kind|cool|rocks|congrats|darling|wonderful|happy|online|now!|dancing|singing|beatles|daughter\.|sunday\.|weezer|radiohead|oasis|kiss|elvis|bowie|dylan|springsteen|jackson|sinatra|journey|doors|carpenters|zeppelin|titanic|grease|gladiator|godfather|karaoke|baseball|piano|giants|movies|reading|hiking|travel|running)[!.,:;]*$/i;
+const KEEP=/^(tom|tom's|friends?|friend\.|friendship|:-\)|":-\)"|thanks|love|loved|home|kind|happy|music|daughter\.|sunday\.|beatles|elvis|sinatra|dancing|karaoke|baseball|piano)[!.,:;]*$/i;
 const W=[];
 const tw=document.createTreeWalker(orig,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.nodeValue.trim()?1:2});
 const tns=[];while(tw.nextNode())tns.push(tw.currentNode);
@@ -2249,19 +2249,28 @@ function upd(w,lv,canDrift){
   const m=!clear&&w.lv<2&&!w.keep&&w.dr<clamp(G-.15)*.14;
   if(m!==w.m&&(canDrift||!m)){w.el.textContent=m?w.alt:w.t;w.m=m}
 }
-const lvOf=(w,f,gone)=>{const fk=w.keep?f-.75:f;return gone?(w.r<fk?2:w.r<fk+.12?1:0):(w.r<fk*.3?1:0)};
+const lvOf=(w,f,gone)=>{const fk=w.keep?-1:f;return gone?(w.r<fk?2:w.r<fk+.12?1:0):(w.r<fk*.3?1:0)};
 IMG.forEach(o=>{if(o.stay)o.el.style.filter='sepia(.25)'});
+let pass=0,passY=scrollY;
 function forgetPass(){
-  const f=.6*Math.pow(G,1.6),vh=innerHeight,y0=scrollY-40,y1=scrollY+vh+40,b0=scrollY-vh*1.5,b1=scrollY+vh*2.5;
-  for(let i=firstAt(b0);i<WS.length&&WS[i].y<b1;i++){
-    const w=WS[i],on=w.y>y0&&w.y<y1;if(on)w.seen=true;
-    upd(w,lvOf(w,f,w.seen&&!on),!on);
+  pass++;
+  const f=.95*Math.pow(G,1.4),vh=innerHeight,y0=scrollY-40,y1=scrollY+vh+40,b0=scrollY-vh*1.5,b1=scrollY+vh*2.5;
+  /* everything the screen swept past since the last look counts as seen, even in a fast fling */
+  const s0=Math.min(passY,scrollY)-40,s1=Math.max(passY,scrollY)+vh+40;passY=scrollY;
+  for(let i=firstAt(Math.min(b0,s0));i<WS.length&&WS[i].y<Math.max(b1,s1);i++){
+    const w=WS[i],on=w.y>y0&&w.y<y1;
+    if(!on&&w.y>s0&&w.y<s1)w.seen=true;
+    /* it left and came back since the last look: that counts as having moved away */
+    const back=on&&w.seen&&w.pass!==pass-1;
+    if(on){w.seen=true;w.pass=pass}
+    upd(w,lvOf(w,f,w.seen&&(!on||back)),!on);
   }
   if(Math.abs(G-sideG)>.002){sideG=G;WSIDE.forEach(w=>upd(w,lvOf(w,f,true),true))}
   IMG.forEach(o=>{
     if(o.stay||!(o.side||(o.y+o.h>b0&&o.y<b1)))return;
-    const on=!o.side&&o.y+o.h>y0&&o.y<y1;if(on)o.seen=true;
-    if(o.side||(o.seen&&!on))o.g=Math.max(o.g,G);
+    const on=!o.side&&o.y+o.h>y0&&o.y<y1,back=on&&o.seen&&o.pass!==pass-1;
+    if(on){o.seen=true;o.pass=pass}
+    if(o.side||(o.seen&&(!on||back)))o.g=Math.max(o.g,G);
     const bl=Math.round((G*1+o.g*3+o.x)*4)/4,gr=Math.round(clamp(G*.4+o.g*.45+o.x*.1)*20)/20;
     const v=bl||gr?`blur(${bl}px) grayscale(${gr})`:'';
     if(o.f!==v){o.f=v;o.el.style.filter=v}
