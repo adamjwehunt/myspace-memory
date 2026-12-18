@@ -2271,7 +2271,7 @@ function forgetPass(){
     const on=!o.side&&o.y+o.h>y0&&o.y<y1,back=on&&o.seen&&o.pass!==pass-1;
     if(on){o.seen=true;o.pass=pass}
     if(o.side||(o.seen&&(!on||back)))o.g=Math.max(o.g,G);
-    const bl=Math.round((G*1+o.g*3+o.x)*4)/4,gr=Math.round(clamp(G*.4+o.g*.45+o.x*.1)*20)/20;
+    const bl=Math.round((G*1.5+o.g*3+o.g*o.g*o.g*5+o.x)*4)/4,gr=Math.round(clamp(G*.4+o.g*.45+o.x*.1)*20)/20;
     const v=bl||gr?`blur(${bl}px) grayscale(${gr})`:'';
     if(o.f!==v){o.f=v;o.el.style.filter=v}
   });
